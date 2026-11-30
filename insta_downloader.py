@@ -13,14 +13,14 @@ import yt_dlp
 
 
 def get_app_dir() -> Path:
-    """실행 환경(스크립트 또는 PyInstaller exe)에 맞는 기본 폴더를 반환합니다."""
+    """Return the base directory for script or PyInstaller frozen execution."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
 
 
 def find_ffmpeg() -> str | None:
-    """PATH 및 WinGet 설치 경로에서 ffmpeg.exe 위치를 찾습니다."""
+    """Locate ffmpeg.exe in PATH, common directories, or WinGet packages."""
     found = shutil.which("ffmpeg")
     if found:
         return found
@@ -43,7 +43,7 @@ def find_ffmpeg() -> str | None:
 
 
 def validate_instagram_url(url: str) -> str | None:
-    """Instagram 게시물/릴스/스토리 URL 형식을 정규화하고 검증합니다."""
+    """Normalize and validate an Instagram post/reel/story URL."""
     cleaned = url.strip()
     if not cleaned:
         return None
@@ -59,7 +59,7 @@ def validate_instagram_url(url: str) -> str | None:
 
 
 class _YtDlpLogger:
-    """yt-dlp 내부 로그를 UI 큐로 전달하는 로거."""
+    """Forward yt-dlp logs to the UI log queue."""
 
     def __init__(self, log_fn):
         self._log_fn = log_fn
@@ -76,27 +76,27 @@ class _YtDlpLogger:
 
     def warning(self, msg: str) -> None:
         if msg.strip():
-            self._log_fn(f"[경고] {msg.strip()}")
+            self._log_fn(f"[WARN] {msg.strip()}")
 
     def error(self, msg: str) -> None:
         if msg.strip():
-            self._log_fn(f"[오류] {msg.strip()}")
+            self._log_fn(f"[ERROR] {msg.strip()}")
 
 
 class InstaDownloaderApp:
-    """Instagram 동영상 다운로더 Tkinter 윈도우 앱."""
+    """Tkinter desktop GUI for downloading Instagram videos via yt-dlp."""
 
     COOKIE_OPTIONS = {
-        "사용 안 함 (공개 게시물)": None,
-        "Chrome 쿠키 사용": ("chrome",),
-        "Edge 쿠키 사용": ("edge",),
-        "Firefox 쿠키 사용": ("firefox",),
-        "cookies.txt 파일 지정": "file",
+        "None (Public posts)": None,
+        "Chrome Cookies": ("chrome",),
+        "Edge Cookies": ("edge",),
+        "Firefox Cookies": ("firefox",),
+        "Select cookies.txt file": "file",
     }
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("인스타그램 동영상 다운로더")
+        self.root.title("Instagram Video Downloader")
         self.root.geometry("680x540")
         self.root.minsize(580, 460)
 
@@ -111,10 +111,10 @@ class InstaDownloaderApp:
 
         self.url_var = tk.StringVar()
         self.output_dir_var = tk.StringVar(value=str(self.default_output_dir))
-        self.cookie_mode_var = tk.StringVar(value="사용 안 함 (공개 게시물)")
+        self.cookie_mode_var = tk.StringVar(value="None (Public posts)")
         self.cookie_file_var = tk.StringVar()
         self.open_after_var = tk.BooleanVar(value=True)
-        self.status_var = tk.StringVar(value="대기 중 — 인스타그램 URL을 입력하세요.")
+        self.status_var = tk.StringVar(value="Ready - Enter an Instagram URL.")
         self.progress_var = tk.DoubleVar(value=0.0)
 
         self._setup_style()
@@ -122,9 +122,9 @@ class InstaDownloaderApp:
         self._poll_queue()
 
         if self.ffmpeg_path:
-            self._append_log(f"FFmpeg 감지됨: {self.ffmpeg_path}")
+            self._append_log(f"FFmpeg detected: {self.ffmpeg_path}")
         else:
-            self._append_log("[안내] FFmpeg를 찾지 못했습니다. 단일 스트림 MP4로 저장을 시도합니다.")
+            self._append_log("[INFO] FFmpeg not found. Falling back to single-stream MP4 when possible.")
 
     def _setup_style(self) -> None:
         style = ttk.Style(self.root)
@@ -132,11 +132,11 @@ class InstaDownloaderApp:
             if theme in style.theme_names():
                 style.theme_use(theme)
                 break
-        default_font = ("맑은 고딕", 10)
+        default_font = ("Segoe UI", 10)
         self.root.option_add("*Font", default_font)
-        style.configure("Title.TLabel", font=("맑은 고딕", 13, "bold"))
-        style.configure("Sub.TLabel", font=("맑은 고딕", 9), foreground="#555555")
-        style.configure("Accent.TButton", font=("맑은 고딕", 10, "bold"))
+        style.configure("Title.TLabel", font=("Segoe UI", 13, "bold"))
+        style.configure("Sub.TLabel", font=("Segoe UI", 9), foreground="#555555")
+        style.configure("Accent.TButton", font=("Segoe UI", 10, "bold"))
 
     def _build_ui(self) -> None:
         main = ttk.Frame(self.root, padding=16)
@@ -144,18 +144,18 @@ class InstaDownloaderApp:
         main.columnconfigure(0, weight=1)
         main.rowconfigure(5, weight=1)
 
-        # 헤더
+        # Header
         header = ttk.Frame(main)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        ttk.Label(header, text="인스타그램 동영상 다운로더", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(header, text="Instagram Video Downloader", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             header,
-            text="릴스(/reel/) 및 게시물(/p/) 동영상을 최고 화질 MP4로 저장합니다.",
+            text="Download Instagram Reels (/reel/) and Posts (/p/) as best quality MP4.",
             style="Sub.TLabel",
         ).pack(anchor="w", pady=(2, 0))
 
-        # URL 입력 영역
-        url_frame = ttk.LabelFrame(main, text=" 게시물 URL ", padding=10)
+        # URL Input Section
+        url_frame = ttk.LabelFrame(main, text=" Post URL ", padding=10)
         url_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         url_frame.columnconfigure(0, weight=1)
 
@@ -163,30 +163,30 @@ class InstaDownloaderApp:
         self.url_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
         self.url_entry.bind("<Return>", lambda _e: self.start_download())
 
-        ttk.Button(url_frame, text="붙여넣기", command=self._paste_url, width=9).grid(
+        ttk.Button(url_frame, text="Paste", command=self._paste_url, width=8).grid(
             row=0, column=1, padx=(0, 4)
         )
-        ttk.Button(url_frame, text="지우기", command=lambda: self.url_var.set(""), width=7).grid(
+        ttk.Button(url_frame, text="Clear", command=lambda: self.url_var.set(""), width=7).grid(
             row=0, column=2
         )
 
-        # 저장 폴더 & 옵션 영역
-        opt_frame = ttk.LabelFrame(main, text=" 저장 설정 ", padding=10)
+        # Output & Options Section
+        opt_frame = ttk.LabelFrame(main, text=" Settings ", padding=10)
         opt_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
         opt_frame.columnconfigure(1, weight=1)
 
-        ttk.Label(opt_frame, text="저장 폴더:").grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)
+        ttk.Label(opt_frame, text="Save Folder:").grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)
         ttk.Entry(opt_frame, textvariable=self.output_dir_var).grid(
             row=0, column=1, sticky="ew", padx=(0, 6), pady=3
         )
-        ttk.Button(opt_frame, text="폴더 선택", command=self._choose_dir, width=10).grid(
+        ttk.Button(opt_frame, text="Browse", command=self._choose_dir, width=9).grid(
             row=0, column=2, padx=(0, 4), pady=3
         )
-        ttk.Button(opt_frame, text="열기", command=self._open_output_dir, width=6).grid(
+        ttk.Button(opt_frame, text="Open", command=self._open_output_dir, width=7).grid(
             row=0, column=3, pady=3
         )
 
-        ttk.Label(opt_frame, text="로그인/쿠키:").grid(row=1, column=0, sticky="w", padx=(0, 8), pady=3)
+        ttk.Label(opt_frame, text="Login/Cookies:").grid(row=1, column=0, sticky="w", padx=(0, 8), pady=3)
         cookie_combo = ttk.Combobox(
             opt_frame,
             textvariable=self.cookie_mode_var,
@@ -198,37 +198,37 @@ class InstaDownloaderApp:
 
         ttk.Checkbutton(
             opt_frame,
-            text="완료 후 폴더 열기",
+            text="Open folder when done",
             variable=self.open_after_var,
         ).grid(row=1, column=2, columnspan=2, sticky="w", pady=3)
 
-        # cookies.txt 선택 행 (필요 시 활성화)
+        # Optional cookies.txt row
         self.cookie_file_row = ttk.Frame(opt_frame)
         self.cookie_file_row.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(4, 0))
         self.cookie_file_row.columnconfigure(1, weight=1)
-        ttk.Label(self.cookie_file_row, text="쿠키 파일:").grid(row=0, column=0, sticky="w", padx=(0, 8))
+        ttk.Label(self.cookie_file_row, text="Cookie File:").grid(row=0, column=0, sticky="w", padx=(0, 8))
         ttk.Entry(self.cookie_file_row, textvariable=self.cookie_file_var).grid(
             row=0, column=1, sticky="ew", padx=(0, 6)
         )
-        ttk.Button(self.cookie_file_row, text="파일 찾기", command=self._choose_cookie_file, width=10).grid(
+        ttk.Button(self.cookie_file_row, text="Browse File", command=self._choose_cookie_file, width=11).grid(
             row=0, column=2
         )
         self.cookie_file_row.grid_remove()
 
-        # 실행 버튼
+        # Download Button
         action_frame = ttk.Frame(main)
         action_frame.grid(row=3, column=0, sticky="ew", pady=(0, 10))
         action_frame.columnconfigure(0, weight=1)
 
         self.download_btn = ttk.Button(
             action_frame,
-            text="동영상 다운로드 시작",
+            text="Download Video",
             style="Accent.TButton",
             command=self.start_download,
         )
         self.download_btn.grid(row=0, column=0, sticky="ew", ipady=6)
 
-        # 진행률 표시
+        # Progress Bar
         prog_frame = ttk.Frame(main)
         prog_frame.grid(row=4, column=0, sticky="ew", pady=(0, 8))
         prog_frame.columnconfigure(0, weight=1)
@@ -244,8 +244,8 @@ class InstaDownloaderApp:
             row=1, column=0, sticky="w", pady=(4, 0)
         )
 
-        # 로그 창
-        log_frame = ttk.LabelFrame(main, text=" 진행 로그 ", padding=8)
+        # Log Output
+        log_frame = ttk.LabelFrame(main, text=" Activity Log ", padding=8)
         log_frame.grid(row=5, column=0, sticky="nsew")
         log_frame.columnconfigure(0, weight=1)
         log_frame.rowconfigure(0, weight=1)
@@ -286,7 +286,7 @@ class InstaDownloaderApp:
 
     def _choose_cookie_file(self) -> None:
         selected = filedialog.askopenfilename(
-            title="cookies.txt 선택",
+            title="Select cookies.txt",
             filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
         )
         if selected:
@@ -332,8 +332,8 @@ class InstaDownloaderApp:
         url = validate_instagram_url(self.url_var.get())
         if not url:
             messagebox.showwarning(
-                "URL 확인",
-                "올바른 인스타그램 URL을 입력하세요.\n예: https://www.instagram.com/p/DgWRXGsyCWb/",
+                "Invalid URL",
+                "Please enter a valid Instagram URL.\nExample: https://www.instagram.com/p/DgWRXGsyCWb/",
             )
             return
 
@@ -341,23 +341,23 @@ class InstaDownloaderApp:
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            messagebox.showerror("폴더 오류", f"저장 폴더를 만들 수 없습니다:\n{exc}")
+            messagebox.showerror("Folder Error", f"Could not create output folder:\n{exc}")
             return
 
         cookie_choice = self.COOKIE_OPTIONS.get(self.cookie_mode_var.get())
         cookie_file = self.cookie_file_var.get().strip()
         if cookie_choice == "file" and (not cookie_file or not Path(cookie_file).is_file()):
-            messagebox.showwarning("쿠키 파일 확인", "유효한 cookies.txt 파일을 선택하세요.")
+            messagebox.showwarning("Cookie File Required", "Please select a valid cookies.txt file.")
             return
 
         self.is_downloading = True
         self.downloaded_files.clear()
         self.download_btn.configure(state=tk.DISABLED)
         self.progress_var.set(0.0)
-        self.status_var.set("게시물 정보를 가져오는 중...")
+        self.status_var.set("Fetching post metadata...")
         self._append_log("=" * 56)
-        self._append_log(f"요청 URL: {url}")
-        self._append_log(f"저장 위치: {output_dir}")
+        self._append_log(f"Target URL: {url}")
+        self._append_log(f"Save Folder: {output_dir}")
 
         worker = threading.Thread(
             target=self._download_worker,
@@ -378,15 +378,15 @@ class InstaDownloaderApp:
                 if total > 0:
                     pct = min(100.0, downloaded * 100.0 / total)
                     self.ui_queue.put(("progress", pct))
-                    self.ui_queue.put(("status", f"다운로드 중... {pct:.1f}%"))
+                    self.ui_queue.put(("status", f"Downloading... {pct:.1f}%"))
                 else:
-                    self.ui_queue.put(("status", f"다운로드 중... ({downloaded // 1024} KB)"))
+                    self.ui_queue.put(("status", f"Downloading... ({downloaded // 1024} KB)"))
             elif status == "finished":
                 filepath = d.get("filename")
                 if filepath:
                     self.downloaded_files.append(filepath)
                 self.ui_queue.put(("progress", 100.0))
-                self.ui_queue.put(("status", "후처리(병합) 중..."))
+                self.ui_queue.put(("status", "Post-processing (merging)..."))
 
         def postprocessor_hook(d: dict) -> None:
             if d.get("status") == "finished":
@@ -428,28 +428,34 @@ class InstaDownloaderApp:
         self.is_downloading = False
         self.download_btn.configure(state=tk.NORMAL)
         self.progress_var.set(100.0)
-        self.status_var.set("다운로드 완료!")
+        self.status_var.set("Download complete!")
         if title:
-            self._append_log(f"완료: {title}")
-        self._append_log("저장이 완료되었습니다.")
+            self._append_log(f"Completed: {title}")
+        self._append_log("Saved successfully.")
         if self.open_after_var.get():
             self._open_output_dir()
-        messagebox.showinfo("완료", "동영상 다운로드가 완료되었습니다.")
+        messagebox.showinfo("Complete", "Video download completed successfully.")
 
     def _on_download_error(self, err_msg: str) -> None:
         self.is_downloading = False
         self.download_btn.configure(state=tk.NORMAL)
-        self.status_var.set("다운로드 실패 — 로그를 확인하세요.")
-        self._append_log(f"[실패] {err_msg}")
+        self.status_var.set("Download failed - check activity log.")
+        self._append_log(f"[FAILED] {err_msg}")
 
         hint = ""
         lowered = err_msg.lower()
         if "login" in lowered or "cookie" in lowered or "rate-limit" in lowered or "401" in lowered:
-            hint = "\n\n[팁] 인스타그램이 로그인을 요구하거나 요청 제한이 걸렸습니다.\n'로그인/쿠키'에서 Chrome/Edge를 선택하거나 cookies.txt를 지정해 보세요.\n(브라우저가 열려 있어 쿠키 읽기에 실패하면 브라우저를 잠깐 닫고 재시도하세요.)"
+            hint = (
+                "\n\n[Tip] Instagram requested login or rate-limited the request.\n"
+                "Try selecting Chrome/Edge cookies or a cookies.txt file.\n"
+                "(If browser cookie extraction fails while the browser is open, close the browser and retry.)"
+            )
         elif "no video formats" in lowered:
-            hint = "\n\n[팁] 해당 게시물에 동영상이 없거나(사진 전용 게시물), 로그인 후 접근 가능한 콘텐츠일 수 있습니다."
+            hint = (
+                "\n\n[Tip] This post may contain only images or require login to view video formats."
+            )
 
-        messagebox.showerror("다운로드 실패", f"다운로드 중 오류가 발생했습니다:\n{err_msg}{hint}")
+        messagebox.showerror("Download Failed", f"An error occurred during download:\n{err_msg}{hint}")
 
 
 def main() -> None:
@@ -460,4 +466,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
