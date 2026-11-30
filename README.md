@@ -1,5 +1,7 @@
 # Instagram Video Downloader (Windows GUI)
 
+![Instagram Video Downloader](assets/thumbnail.png)
+
 A lightweight Windows desktop application built with Python (`Tkinter`), `yt-dlp`, and `FFmpeg` to download Instagram posts (`/p/`) and Reels (`/reel/`) in the highest available MP4 quality.
 
 ## Features
