@@ -6,3 +6,4 @@ if exist ".venv\Scripts\pythonw.exe" (
     echo Virtual environment (.venv) was not found.
     pause
 )
+
